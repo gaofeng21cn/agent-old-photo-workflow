@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/branding/agent-old-photo-workflow-logo.png" alt="OPL Photo Restore logo" width="132" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-logo.png" />
+    <img src="assets/branding/agent-old-photo-workflow-logo.png" alt="OPL Photo Restore logo" width="132" />
+  </picture>
 </p>
 
 <p align="center"><a href="./README.md">English</a> | <strong>中文</strong></p>
