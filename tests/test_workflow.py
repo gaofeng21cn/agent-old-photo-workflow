@@ -1,10 +1,15 @@
+from __future__ import annotations
+
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+except ModuleNotFoundError as exc:
+    raise unittest.SkipTest("opencv-python-headless/numpy not installed in active Python") from exc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -49,6 +54,7 @@ from agent_old_photo.workflow import (
 from agent_old_photo.pipeline import build_manifest_columns, build_pipeline_dir_name
 
 
+@unittest.skipIf(cv2 is None or np is None, "opencv-python-headless/numpy not installed in active Python")
 class WorkflowTests(unittest.TestCase):
     def build_synthetic_rectified_photo(
         self, height: int = 320, width: int = 420, border: tuple[int, int, int, int] = (34, 26, 39, 31)
@@ -432,6 +438,7 @@ class WorkflowTests(unittest.TestCase):
 
 
 
+@unittest.skipIf(cv2 is None or np is None, "opencv-python-headless/numpy not installed in active Python")
 class PipelineReadbackTests(unittest.TestCase):
     def make_image(self, root, name="original.png"):
         path = root / name
