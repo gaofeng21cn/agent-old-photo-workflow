@@ -46,6 +46,7 @@ from agent_old_photo.workflow import (
     crop_image_to_inner_content_quad,
     detect_inner_content_quad,
     find_existing_font_source,
+    imread_color_upright,
     is_plausible_inner_content_quad,
     is_supported_input_image,
     order_quad_points,
@@ -344,6 +345,35 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(copied.is_symlink())
             self.assertEqual(copied.read_bytes(), b"final-image")
 
+    def test_copy_batch_stage_output_reencodes_decodable_image_as_png(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            source = root / "items" / "sample.jpg"
+            source.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(source), np.full((8, 10, 3), (20, 80, 160), dtype=np.uint8))
+
+            copied = copy_batch_stage_output(source, root / "final", Path("album/sample__jpg"))
+
+            self.assertEqual(copied.suffix, ".png")
+            decoded = cv2.imread(str(copied), cv2.IMREAD_COLOR)
+            self.assertIsNotNone(decoded)
+            self.assertTrue(np.allclose(decoded, cv2.imread(str(source), cv2.IMREAD_COLOR)))
+
+    def test_imread_color_upright_applies_exif_orientation(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            source = Path(tmp_dir) / "rotated.jpg"
+            image = Image.new("RGB", (12, 6), (255, 0, 0))
+            exif = image.getexif()
+            exif[274] = 6
+            image.save(source, exif=exif)
+
+            decoded = imread_color_upright(source)
+
+            self.assertEqual(decoded.shape[:2], (12, 6))
+            self.assertTrue(np.all(decoded[:, :, 2] > 240))
+
     def test_pick_side_coordinate_from_projection_detects_paper_to_content_transition(self):
         paper_score = np.full((80, 120), 0.7, dtype=np.float32)
         paper_score[:, :16] = 0.05
@@ -577,6 +607,60 @@ with patch('agent_old_photo.pipeline.build_restore_command', command):
             with redirect_stdout(output):
                 self.assertEqual(main(args), code)
             self.assertEqual(json.loads(output.getvalue())["status"], "failed")
+
+    def test_stage_commands_forward_custom_workspace_to_children(self):
+        from unittest.mock import patch
+        from agent_old_photo.pipeline import (
+            PipelineOptions,
+            run_colorize_stage,
+            run_extract_stage,
+            run_restore_stage,
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = build_paths(root / "repo", root / "custom-runtime")
+            options = PipelineOptions(root / "input.png", root / "output")
+            expected = {"OLD_PHOTO_HOME": str(paths.workspace_dir)}
+            with patch("agent_old_photo.pipeline.run_command") as command, patch(
+                "agent_old_photo.pipeline.ensure_extract_result", return_value=root / "extract.png"
+            ), patch("agent_old_photo.pipeline.find_restore_output", return_value=root / "restore.png"):
+                run_extract_stage(paths, root / "input.png", root / "extract", options)
+                self.assertEqual(command.call_args.kwargs["env_overrides"], expected)
+
+                run_restore_stage(paths, root / "input.png", root / "restore", options)
+                self.assertEqual(
+                    command.call_args.kwargs["env_overrides"],
+                    {**expected, "PYTORCH_ENABLE_MPS_FALLBACK": "1"},
+                )
+
+                run_colorize_stage(paths, root / "input.png", root / "colorized", options)
+                self.assertEqual(command.call_args.kwargs["env_overrides"], expected)
+
+    def test_workflow_and_pipeline_import_without_opencv(self):
+        import os
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as temporary:
+            blocker = Path(temporary)
+            (blocker / "cv2.py").write_text("raise RuntimeError('cv2 must stay lazy')\n")
+            env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(blocker), str(Path.cwd())))}
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import agent_old_photo.workflow; import agent_old_photo.pipeline; "
+                    "print('imports-ok')",
+                ],
+                cwd=blocker,
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(completed.stdout.strip(), "imports-ok")
 
 
 if __name__ == "__main__":

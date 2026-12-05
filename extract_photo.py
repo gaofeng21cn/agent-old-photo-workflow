@@ -29,6 +29,7 @@ from agent_old_photo.workflow import (
     compute_rectified_size,
     find_existing_font_source,
     is_plausible_inner_content_quad,
+    imread_color_upright,
     order_quad_points,
     build_paths,
 )
@@ -273,7 +274,7 @@ def main() -> int:
     args = parse_args()
     ensure_dir(args.output)
 
-    image = cv2.imread(str(args.input), cv2.IMREAD_COLOR)
+    image = imread_color_upright(args.input)
     if image is None:
         raise FileNotFoundError(f"无法读取图片: {args.input}")
 

@@ -157,7 +157,14 @@ def run_restore_stage(paths: RestorePaths, input_path: Path, restore_dir: Path, 
         bg_upsampler=options.bg_upsampler,
         face_upsample=True,
     )
-    run_command(command, env_overrides={"PYTORCH_ENABLE_MPS_FALLBACK": "1"}, json_output=options.json_output)
+    run_command(
+        command,
+        env_overrides={
+            "PYTORCH_ENABLE_MPS_FALLBACK": "1",
+            "OLD_PHOTO_HOME": str(paths.workspace_dir),
+        },
+        json_output=options.json_output,
+    )
     return find_restore_output(restore_dir, input_path.name)
 
 
@@ -168,7 +175,11 @@ def run_extract_stage(paths: RestorePaths, input_path: Path, extract_dir: Path, 
         output_dir=extract_dir,
         cleanup_profile=options.cleanup_profile,
     )
-    run_command(command, json_output=options.json_output)
+    run_command(
+        command,
+        env_overrides={"OLD_PHOTO_HOME": str(paths.workspace_dir)},
+        json_output=options.json_output,
+    )
     return ensure_extract_result(extract_dir)
 
 
@@ -180,7 +191,11 @@ def run_colorize_stage(paths: RestorePaths, input_path: Path, color_dir: Path, o
         output_path=color_output,
         model_name=options.ddcolor_model,
     )
-    run_command(command, json_output=options.json_output)
+    run_command(
+        command,
+        env_overrides={"OLD_PHOTO_HOME": str(paths.workspace_dir)},
+        json_output=options.json_output,
+    )
     return color_output
 
 

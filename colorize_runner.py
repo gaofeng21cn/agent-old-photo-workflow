@@ -11,7 +11,12 @@ import torch
 from huggingface_hub import PyTorchModelHubMixin
 
 ROOT = Path(__file__).resolve().parent
-from agent_old_photo.workflow import build_ddcolor_model_dir, build_paths, canonical_ddcolor_repo_id
+from agent_old_photo.workflow import (
+    build_ddcolor_model_dir,
+    build_paths,
+    canonical_ddcolor_repo_id,
+    imread_color_upright,
+)
 
 PATHS = build_paths(ROOT)
 DDCOLOR_REPO = PATHS.ddcolor_dir
@@ -74,7 +79,7 @@ def load_local_model(model_dir: Path, device: torch.device) -> DDColorHF:
 
 def main() -> int:
     args = parse_args()
-    image = cv2.imread(str(args.input), cv2.IMREAD_COLOR)
+    image = imread_color_upright(args.input)
     if image is None:
         raise FileNotFoundError(f"无法读取图片: {args.input}")
 

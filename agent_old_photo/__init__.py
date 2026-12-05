@@ -29,6 +29,7 @@ __all__ = [
     "detect_inner_content_quad",
     "is_plausible_inner_content_quad",
     "is_supported_input_image",
+    "imread_color_upright",
     "order_quad_points",
 ]
 

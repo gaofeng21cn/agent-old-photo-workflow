@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
-import cv2
 import numpy as np
 
 from .runtime_paths import (
@@ -11,6 +10,26 @@ from .runtime_paths import (
     default_workspace_dir, resolve_workspace_dir, build_weight_downloads,
     canonical_ddcolor_repo_id, build_ddcolor_model_dir,
 )
+
+
+_CV2_MODULE = None
+
+
+def _require_cv2():
+    global _CV2_MODULE
+    if _CV2_MODULE is None:
+        import cv2 as cv2_module
+
+        _CV2_MODULE = cv2_module
+    return _CV2_MODULE
+
+
+class _LazyCv2:
+    def __getattr__(self, name: str):
+        return getattr(_require_cv2(), name)
+
+
+cv2 = _LazyCv2()
 
 
 DEFAULT_PYTHON = "/opt/homebrew/bin/python3.10"
@@ -107,8 +126,48 @@ def copy_batch_stage_output(target_path: Path, stage_root: Path, item_relative_d
         if destination.is_dir() and not destination.is_symlink():
             raise IsADirectoryError(f"批次导出目标已存在且是目录: {destination}")
         destination.unlink()
-    shutil.copy2(target_path, destination)
+    if target_path.suffix.lower() == ".png" or not _write_png_if_decodable(target_path, destination):
+        shutil.copy2(target_path, destination)
     return destination
+
+
+def _write_png_if_decodable(source: Path, destination: Path) -> bool:
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(source) as image:
+            upright = ImageOps.exif_transpose(image)
+            upright.save(destination, format="PNG")
+        return True
+    except (ImportError, OSError, ValueError):
+        if destination.exists():
+            destination.unlink()
+
+    try:
+        image = _require_cv2().imread(str(source), _require_cv2().IMREAD_UNCHANGED)
+        if image is not None and _require_cv2().imwrite(str(destination), image):
+            return True
+    except (ImportError, ModuleNotFoundError):
+        pass
+    if destination.exists():
+        destination.unlink()
+    return False
+
+
+def imread_color_upright(path: Path) -> np.ndarray | None:
+    """Read a color image after applying its EXIF orientation when present."""
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(path) as image:
+            orientation = image.getexif().get(274)
+            if orientation not in (None, 0, 1):
+                upright = ImageOps.exif_transpose(image).convert("RGB")
+        return np.array(upright, dtype=np.uint8)[:, :, ::-1].copy()
+    except (ImportError, OSError, ValueError, SyntaxError):
+        pass
+    cv2_module = _require_cv2()
+    return cv2_module.imread(str(path), cv2_module.IMREAD_COLOR)
 
 
 def build_bootstrap_commands(

@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26,<3",
     "opencv-python-headless>=4.10,<5",
+    "Pillow>=10,<13",
 ]
 
 [project.scripts]
@@ -23,5 +24,5 @@ dev = ["pytest>=9.0"]
 include = ["agent_old_photo"]
 
 [tool.pytest.ini_options]
-norecursedirs = ["models", ".git", ".venv*"]
+norecursedirs = ["models", "repos", ".git", ".venv*"]
 pythonpath = ["."]

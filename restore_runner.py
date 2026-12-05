@@ -14,7 +14,7 @@ from basicsr.utils import imwrite
 from gfpgan import GFPGANer
 from realesrgan import RealESRGANer
 
-from agent_old_photo.workflow import build_paths
+from agent_old_photo.workflow import build_paths, imread_color_upright
 
 
 ROOT = Path(__file__).resolve().parent
@@ -110,7 +110,7 @@ def run_gfpgan(args: argparse.Namespace, device: torch.device) -> int:
     ensure_path(args.output / "cmp")
 
     for img_path in img_paths:
-        img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
+        img = imread_color_upright(img_path)
         if img is None:
             raise RuntimeError(f"无法读取图片: {img_path}")
         basename = img_path.stem
@@ -139,7 +139,7 @@ def run_realesrgan(args: argparse.Namespace, device: torch.device) -> int:
     upsampler = build_realesrgan(scale=4, tile=args.bg_tile, device=device)
     ensure_path(args.output)
     for img_path in img_paths:
-        img = cv2.imread(str(img_path), cv2.IMREAD_UNCHANGED)
+        img = imread_color_upright(img_path)
         if img is None:
             raise RuntimeError(f"无法读取图片: {img_path}")
         output, _ = upsampler.enhance(img, outscale=args.upscale)
