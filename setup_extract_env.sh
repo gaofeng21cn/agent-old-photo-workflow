@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 VENV="$ROOT/.venv-extract"
-PYTHON="${PYTHON:-/opt/homebrew/bin/python3.10}"
+PYTHON="${PYTHON:-/opt/homebrew/bin/python3.11}"
 DOCALIGNER_FILE_ID="14vUH77v6yGg7zFctUgcT6BzV5Iisg4Dl"
 DOCALIGNER_MODEL="fastvit_sa24_h_e_bifpn_256_fp32.onnx"
 
@@ -37,16 +37,17 @@ WORKSPACE_ROOT="$(default_workspace_root)"
 MODEL_CACHE_DIR="$WORKSPACE_ROOT/models/docaligner"
 MODEL_CACHE="$MODEL_CACHE_DIR/$DOCALIGNER_MODEL"
 LEGACY_MODEL_CACHE="$ROOT/models/docaligner/$DOCALIGNER_MODEL"
-TARGET_MODEL="$VENV/lib/python3.10/site-packages/docaligner/heatmap_reg/ckpt/$DOCALIGNER_MODEL"
-
 abort() {
   printf '%s\n' "$1" >&2
   exit 1
 }
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
-  abort "python3.10 未安装。请先运行 \`brew install python@3.10\`。"
+  abort "python3.11 未安装。请先运行 \`brew install python@3.11\`（或通过 PYTHON=... 指定 >=3.11 解释器）。"
 fi
+
+PY_MINOR="$("$PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+TARGET_MODEL="$VENV/lib/python${PY_MINOR}/site-packages/docaligner/heatmap_reg/ckpt/$DOCALIGNER_MODEL"
 
 if [[ ! -d "$VENV" ]]; then
   "$PYTHON" -m venv "$VENV"

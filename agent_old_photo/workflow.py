@@ -32,7 +32,7 @@ class _LazyCv2:
 cv2 = _LazyCv2()
 
 
-DEFAULT_PYTHON = "/opt/homebrew/bin/python3.10"
+DEFAULT_PYTHON = "/opt/homebrew/bin/python3.11"
 DOCALIGNER_VERSION = "1.1.1"
 DOCALIGNER_FILE_ID = "14vUH77v6yGg7zFctUgcT6BzV5Iisg4Dl"
 EXTRACT_NUMPY_VERSION = "2.2.6"

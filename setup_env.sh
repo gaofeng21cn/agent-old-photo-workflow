@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 VENV="$ROOT/.venv"
-PYTHON="${PYTHON:-/opt/homebrew/bin/python3.10}"
+PYTHON="${PYTHON:-/opt/homebrew/bin/python3.11}"
 
 default_workspace_root() {
   if [[ -n "${OLD_PHOTO_HOME:-}" ]]; then
@@ -41,7 +41,7 @@ abort() {
 }
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
-  abort "python3.10 未安装。请先运行 \`brew install python@3.10\`。"
+  abort "python3.11 未安装。请先运行 \`brew install python@3.11\`（或通过 PYTHON=... 指定 >=3.11 解释器）。"
 fi
 
 if [[ ! -d "$VENV" ]]; then
