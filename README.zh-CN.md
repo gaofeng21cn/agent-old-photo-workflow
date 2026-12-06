@@ -160,7 +160,7 @@ BATCH_EXPORT_INTERMEDIATES=1 bash run_extract_restore_colorize.sh ./input ./outp
 
 ## 当前边界
 
-- 主验证环境是 macOS、Apple Silicon、Python 3.10。
+- 主验证环境是 macOS、Apple Silicon、Python 3.11+。
 - `setup` 阶段需要联网，因为会在本地下载上游仓库、模型权重和 ONNX 文件。
 - Git 跟踪范围明确排除 `repos/`、`models/`、`input/`、`output/`、`.venv/`、`.venv-extract/`。
 - `CodeFormer` 的上游许可证包含非商用限制，公开分发前请先阅读 [THIRD_PARTY.md](./THIRD_PARTY.md)。

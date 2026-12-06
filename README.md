@@ -163,7 +163,7 @@ BATCH_EXPORT_INTERMEDIATES=1 bash run_extract_restore_colorize.sh ./input ./outp
 
 ## Current Boundaries
 
-- Primary validated environment: macOS, Apple Silicon, Python 3.10.
+- Primary validated environment: macOS, Apple Silicon, Python 3.11+.
 - Setup requires network access because upstream repositories, weights, and ONNX files are downloaded locally.
 - The tracked repository does not include `repos/`, `models/`, `input/`, `output/`, `.venv/`, or `.venv-extract/`.
 - `CodeFormer` carries an upstream non-commercial licensing constraint. Read [THIRD_PARTY.md](./THIRD_PARTY.md) before redistribution.
