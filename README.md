@@ -13,6 +13,14 @@
 <p align="center"><strong>Agent-first old photo extraction, restoration, and colorization on a local runtime</strong></p>
 <p align="center">Rectification · Cleanup · Restoration · Colorization</p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-overview-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-overview.png" />
+    <img src="assets/branding/agent-old-photo-workflow-overview.png" alt="OPL Photo Restore pipeline overview" width="100%" />
+  </picture>
+</p>
+
 <table>
   <tr>
     <td width="33%" valign="top">

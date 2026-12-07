@@ -13,6 +13,14 @@
 <p align="center"><strong>面向 Agent 的本地老照片提取、修复与上色工作流</strong></p>
 <p align="center">拉正提取 · 纸面清理 · 修复增强 · 黑白上色</p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-overview-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-overview.png" />
+    <img src="assets/branding/agent-old-photo-workflow-overview.png" alt="OPL Photo Restore 老照片修复流水线总览" width="100%" />
+  </picture>
+</p>
+
 <table>
   <tr>
     <td width="33%" valign="top">
