@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-logo.png" />
-    <img src="assets/branding/agent-old-photo-workflow-logo.png" alt="OPL Photo Restore logo" width="132" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-logo-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-logo.webp" />
+    <img src="assets/branding/agent-old-photo-workflow-logo.webp" alt="OPL Photo Restore logo" width="132" decoding="async" />
   </picture>
 </p>
 
@@ -15,9 +15,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-overview-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-overview.png" />
-    <img src="assets/branding/agent-old-photo-workflow-overview.png" alt="OPL Photo Restore pipeline overview" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/agent-old-photo-workflow-overview-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/branding/agent-old-photo-workflow-overview.webp" />
+    <img src="assets/branding/agent-old-photo-workflow-overview.webp" alt="OPL Photo Restore pipeline overview" width="100%" decoding="async" loading="lazy" />
   </picture>
 </p>
 
