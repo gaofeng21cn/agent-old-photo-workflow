@@ -15,7 +15,7 @@
     "publisher": "gaofeng21cn",
     "license": "Apache-2.0",
     "icon": "assets/branding/agent-old-photo-workflow-logo.png",
-    "repository": "https://github.com/gaofeng21cn/agent-old-photo-workflow",
+    "repository": "https://github.com/gaofeng21cn/opl-photo-restore",
     "routing_summary": {
       "zh-CN": "通过老照片 CLI 处理明确选择的图片；模型与照片保留在本地工作区。",
       "en-US": "Use the Old Photo CLI for explicitly selected images; keep models and photos in the local workspace."

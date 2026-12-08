@@ -38,7 +38,7 @@
   </tr>
 </table>
 
-> 对外，`agent-old-photo-workflow` 是一个面向 Agent 的本地老照片修复流水线。对内，它是一层建立在提取、清理、修复、上色组件之上的轻编排层。
+> 对外，**OPL Photo Restore**（`gaofeng21cn/opl-photo-restore`，冻结兼容 Package ID `agent-old-photo-workflow`）是一个面向 Agent 的本地老照片修复流水线。对内，它是一层建立在提取、清理、修复、上色组件之上的轻编排层。
 
 ## 项目定位
 

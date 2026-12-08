@@ -38,7 +38,7 @@
   </tr>
 </table>
 
-> Publicly, `agent-old-photo-workflow` is an agent-first local restoration pipeline for old photos. Internally, it is a thin orchestration layer over extraction, cleanup, restoration, and colorization components.
+> Publicly, **OPL Photo Restore** (`gaofeng21cn/opl-photo-restore`, frozen Package ID `agent-old-photo-workflow`) is an agent-first local restoration pipeline for old photos. Internally, it is a thin orchestration layer over extraction, cleanup, restoration, and colorization components.
 
 ## Product Position
 
