@@ -31,29 +31,142 @@ class RestorePaths:
     docaligner_cache: Path
 
 
-def default_workspace_dir() -> Path:
-    app_name = "agent-old-photo-workflow"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / app_name
-    if sys.platform.startswith("win"):
-        appdata = os.environ.get("APPDATA")
-        if appdata:
-            return Path(appdata) / app_name
-        return Path.home() / "AppData" / "Roaming" / app_name
-    xdg_data_home = os.environ.get("XDG_DATA_HOME")
-    if xdg_data_home:
-        return Path(xdg_data_home) / app_name
-    return Path.home() / ".local" / "share" / app_name
+def default_workspace_dir(
+    home: Path | None = None,
+    env: dict[str, str] | None = None,
+    platform: str | None = None,
+) -> Path:
+    slug = "opl-photo-restore"
+    resolved_home = (home or Path.home()).expanduser()
+    resolved_env = os.environ if env is None else env
+    resolved_platform = sys.platform if platform is None else platform
+
+    opl_data_home = resolved_env.get("OPL_DATA_HOME", "").strip()
+    if opl_data_home:
+        return Path(opl_data_home).expanduser() / slug
+    opl_home = resolved_env.get("OPL_HOME", "").strip()
+    if opl_home:
+        return Path(opl_home).expanduser() / "data" / slug
+
+    if resolved_platform == "darwin":
+        return resolved_home / "Library" / "Application Support" / "OPL" / "data" / slug
+    if resolved_platform.startswith("win"):
+        appdata = resolved_env.get("APPDATA", "").strip()
+        base = Path(appdata).expanduser() if appdata else (resolved_home / "AppData" / "Roaming")
+        return base / "OPL" / "data" / slug
+    xdg_data_home = resolved_env.get("XDG_DATA_HOME", "").strip()
+    base = Path(xdg_data_home).expanduser() if xdg_data_home else (resolved_home / ".local" / "share")
+    return base / "opl" / slug
+
+
+def legacy_workspace_dir(
+    home: Path | None = None,
+    env: dict[str, str] | None = None,
+    platform: str | None = None,
+) -> Path:
+    legacy_name = "agent-old-photo-workflow"
+    resolved_home = (home or Path.home()).expanduser()
+    resolved_env = os.environ if env is None else env
+    resolved_platform = sys.platform if platform is None else platform
+
+    if resolved_platform == "darwin":
+        return resolved_home / "Library" / "Application Support" / legacy_name
+    if resolved_platform.startswith("win"):
+        appdata = resolved_env.get("APPDATA", "").strip()
+        base = Path(appdata).expanduser() if appdata else (resolved_home / "AppData" / "Roaming")
+        return base / legacy_name
+    xdg_data_home = resolved_env.get("XDG_DATA_HOME", "").strip()
+    base = Path(xdg_data_home).expanduser() if xdg_data_home else (resolved_home / ".local" / "share")
+    return base / legacy_name
+
+
+def _merge_legacy_tree(source: Path, destination: Path) -> None:
+    import shutil
+
+    destination.mkdir(parents=True, exist_ok=True)
+    for child in list(source.iterdir()):
+        target = destination / child.name
+        if not target.exists() and not target.is_symlink():
+            shutil.move(str(child), str(target))
+        elif child.is_dir() and not child.is_symlink() and target.is_dir() and not target.is_symlink():
+            _merge_legacy_tree(child, target)
+            try:
+                if not any(child.iterdir()):
+                    child.rmdir()
+            except OSError:
+                pass
+
+
+def adopt_legacy_workspace_dir(
+    home: Path | None = None,
+    env: dict[str, str] | None = None,
+    platform: str | None = None,
+) -> dict[str, object] | None:
+    import datetime
+    import json
+    import shutil
+
+    destination = default_workspace_dir(home=home, env=env, platform=platform)
+    receipt_path = destination / "migration-receipt.json"
+    if receipt_path.is_file():
+        try:
+            return json.loads(receipt_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+
+    legacy = legacy_workspace_dir(home=home, env=env, platform=platform)
+    if not legacy.exists() or legacy.is_symlink() or not legacy.is_dir():
+        return None
+    if legacy.resolve() == destination.resolve():
+        return None
+
+    migrated_entries = 0
+    migrated_bytes = 0
+    for item in legacy.rglob("*"):
+        migrated_entries += 1
+        if item.is_file() and not item.is_symlink():
+            try:
+                migrated_bytes += item.stat().st_size
+            except OSError:
+                pass
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.exists():
+        shutil.move(str(legacy), str(destination))
+    else:
+        _merge_legacy_tree(legacy, destination)
+        try:
+            if not any(legacy.iterdir()):
+                legacy.rmdir()
+        except OSError:
+            pass
+
+    receipt: dict[str, object] = {
+        "schema_version": 1,
+        "slug": "opl-photo-restore",
+        "kind": "data",
+        "source_paths": [str(legacy)],
+        "destination_path": str(destination),
+        "migrated_entries": migrated_entries,
+        "migrated_bytes": migrated_bytes,
+        "compatibility_symlink_created": False,
+        "adopted_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    tmp_receipt = destination / f".migration-receipt.json.tmp.{os.getpid()}"
+    tmp_receipt.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp_receipt.replace(receipt_path)
+    return receipt
 
 
 def resolve_workspace_dir(repo_root: Path = REPO_ROOT, workspace_root: Path | None = None) -> Path:
     if workspace_root is not None:
         candidate = Path(workspace_root).expanduser()
     else:
-        configured_env = os.environ.get("OLD_PHOTO_HOME")
+        configured_env = os.environ.get("OPL_PHOTO_RESTORE_HOME") or os.environ.get("OLD_PHOTO_HOME")
         if configured_env:
             candidate = Path(configured_env).expanduser()
         else:
+            adopt_legacy_workspace_dir()
             candidate = default_workspace_dir()
 
     if not candidate.is_absolute():

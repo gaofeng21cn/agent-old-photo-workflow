@@ -122,9 +122,9 @@ bash run_extract_restore_colorize.sh ./input ./output codeformer
 
 The repository root is not the long-term runtime workspace. By default, the heavy runtime assets live under a user data directory:
 
-- macOS: `~/Library/Application Support/agent-old-photo-workflow`
-- Linux: `${XDG_DATA_HOME:-~/.local/share}/agent-old-photo-workflow`
-- Windows: `%APPDATA%/agent-old-photo-workflow`
+- macOS: `~/Library/Application Support/OPL/data/opl-photo-restore` (automatically adopts legacy `~/Library/Application Support/agent-old-photo-workflow` on launch)
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/opl/opl-photo-restore` (adopts legacy `agent-old-photo-workflow`)
+- Windows: `%APPDATA%/OPL/data/opl-photo-restore` (adopts legacy `agent-old-photo-workflow`)
 
 Override it with:
 

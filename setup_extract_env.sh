@@ -20,17 +20,26 @@ default_workspace_root() {
     return
   fi
 
+  local canonical legacy
   case "$(uname -s)" in
     Darwin)
-      printf '%s\n' "$HOME/Library/Application Support/agent-old-photo-workflow"
+      canonical="$HOME/Library/Application Support/OPL/data/opl-photo-restore"
+      legacy="$HOME/Library/Application Support/agent-old-photo-workflow"
       ;;
     CYGWIN*|MINGW*|MSYS*|Windows_NT)
-      printf '%s\n' "${APPDATA:-$HOME/AppData/Roaming}/agent-old-photo-workflow"
+      canonical="${APPDATA:-$HOME/AppData/Roaming}/OPL/data/opl-photo-restore"
+      legacy="${APPDATA:-$HOME/AppData/Roaming}/agent-old-photo-workflow"
       ;;
     *)
-      printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/agent-old-photo-workflow"
+      canonical="${XDG_DATA_HOME:-$HOME/.local/share}/opl/opl-photo-restore"
+      legacy="${XDG_DATA_HOME:-$HOME/.local/share}/agent-old-photo-workflow"
       ;;
   esac
+  if [[ -d "$legacy" && ! -L "$legacy" && ! -e "$canonical" ]]; then
+    mkdir -p "$(dirname "$canonical")"
+    mv "$legacy" "$canonical"
+  fi
+  printf '%s\n' "$canonical"
 }
 
 WORKSPACE_ROOT="$(default_workspace_root)"

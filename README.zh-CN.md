@@ -119,9 +119,9 @@ bash run_extract_restore_colorize.sh ./input ./output codeformer
 
 仓库根目录不是长期运行期 workspace。默认的大体积运行资产会放在用户数据目录：
 
-- macOS: `~/Library/Application Support/agent-old-photo-workflow`
-- Linux: `${XDG_DATA_HOME:-~/.local/share}/agent-old-photo-workflow`
-- Windows: `%APPDATA%/agent-old-photo-workflow`
+- macOS: `~/Library/Application Support/OPL/data/opl-photo-restore`（启动时自动无损收编旧版 `~/Library/Application Support/agent-old-photo-workflow`）
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/opl/opl-photo-restore`（自动收编旧版 `agent-old-photo-workflow`）
+- Windows: `%APPDATA%/OPL/data/opl-photo-restore`（自动收编旧版 `agent-old-photo-workflow`）
 
 可以通过下面的环境变量覆盖：
 
