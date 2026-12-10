@@ -77,6 +77,20 @@ def build_parser() -> argparse.ArgumentParser:
         read_parser.add_argument("result_path", type=Path, help="运行目录或 result.json")
         read_parser.add_argument("--expected-revision", default=None)
         read_parser.add_argument("--json", action="store_true")
+
+    fleet_parser = subparsers.add_parser(
+        "fleet-restore",
+        help="通过 OPL Image Lab / Fleet ComfyUI 节点运行 Qwen-Image-Edit / FLUX.1-Kontext 强身份保持老照片修复",
+    )
+    fleet_parser.add_argument("input", type=Path, help="输入照片路径")
+    fleet_parser.add_argument("output", type=Path, help="输出根目录")
+    fleet_parser.add_argument("--profile", choices=("qwen-image-edit", "flux-kontext"), default="qwen-image-edit")
+    fleet_parser.add_argument("--colorize", action="store_true", help="同时执行自然上色")
+    fleet_parser.add_argument("--comfy-url", default=None, help="OPL Image Lab / Fleet ComfyUI 地址")
+    fleet_parser.add_argument("--dry-run", action="store_true", help="仅生成可审阅的修复任务清单与原图回执，不发起远端推理")
+    fleet_parser.add_argument("--json", action="store_true")
+
+    subparsers.add_parser("mcp", help="启动标准 MCP Apps 阶段对比审阅服务")
     return parser
 
 
@@ -113,6 +127,21 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
         return 2
     try:
+        if args.command == "mcp":
+            from .mcp_app_server import serve_stdio
+            return serve_stdio()
+        if args.command == "fleet-restore":
+            from .fleet_backend import run_fleet_restore
+            result = run_fleet_restore(
+                input_path=args.input,
+                output_root=args.output,
+                profile=args.profile,
+                colorize=args.colorize,
+                comfy_url=args.comfy_url,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(result_document(result), ensure_ascii=False) if args.json else result.pipeline_dir)
+            return 0
         if args.command in ("inspect", "review"):
             value = read_result(args.result_path, args.expected_revision)
             if args.command == "review":

@@ -2,8 +2,8 @@
   "schema_version": "opl.package.v2",
   "identity": {
     "id": "agent-old-photo-workflow",
-    "version": "0.2.2",
-    "intent": "extension",
+    "version": "0.3.0",
+    "intent": "app",
     "name": {
       "zh-CN": "OPL Photo Restore",
       "en-US": "OPL Photo Restore"
@@ -32,7 +32,19 @@
       {
         "id": "agent-old-photo",
         "path": "./skills/agent-old-photo",
-        "exposure": "default"
+        "exposure": "opt_in"
+      }
+    ],
+    "mcp_servers": [
+      {
+        "id": "agent-old-photo",
+        "transport": "stdio",
+        "command": "python3",
+        "args": [
+          "-m",
+          "agent_old_photo.cli",
+          "mcp"
+        ]
       }
     ],
     "contribution_handler": {
@@ -45,6 +57,21 @@
     }
   },
   "ui": {
+    "mcp_apps": [
+      {
+        "id": "old-photo.workbench",
+        "title": {
+          "zh-CN": "OPL Photo Restore · 阶段对比审阅台",
+          "en-US": "OPL Photo Restore Workbench"
+        },
+        "mcp_server_id": "agent-old-photo",
+        "resource_uri": "ui://agent-old-photo/workbench.html",
+        "host_capabilities": [
+          "theme_sync",
+          "workspace_read"
+        ]
+      }
+    ],
     "declarative": {
       "views": [
         {
