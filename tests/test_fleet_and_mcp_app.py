@@ -63,3 +63,36 @@ def test_mcp_app_server_exposes_mcp_app_html_and_run_inspection(tmp_path: Path) 
     assert call_res["result"]["isError"] is False
     art = call_res["result"]["structuredContent"]["items"][0]["artifacts"][0]
     assert art["preview_data_uri"].startswith("data:image/png;base64,")
+
+
+def test_imread_color_upright_and_failed_fleet_persistence(tmp_path: Path) -> None:
+    from PIL import Image
+    import pytest
+    from agent_old_photo.results import read_result
+    from agent_old_photo.workflow import imread_color_upright
+
+    # SM-007: Normal RGB image without EXIF rotation tag (orientation None / 1) decodes cleanly to BGR
+    img_path = tmp_path / "upright.png"
+    Image.new("RGB", (12, 8), (200, 100, 50)).save(img_path, format="PNG")
+    bgr = imread_color_upright(img_path)
+    assert bgr is not None
+    assert bgr.shape == (8, 12, 3)
+    assert tuple(int(v) for v in bgr[0, 0]) == (50, 100, 200)
+
+    # SM-019: Collision-free run directories + failed transport persists status="failed" result.json
+    out_root = tmp_path / "fleet_runs"
+    r1 = run_fleet_restore(input_path=img_path, output_root=out_root, dry_run=True)
+    r2 = run_fleet_restore(input_path=img_path, output_root=out_root, dry_run=True)
+    assert r1.pipeline_dir != r2.pipeline_dir
+
+    def boom(**_kw):
+        raise RuntimeError("simulated remote GPU timeout")
+
+    with pytest.raises(RuntimeError, match="simulated remote GPU timeout"):
+        run_fleet_restore(input_path=img_path, output_root=out_root, transport_fn=boom)
+
+    failed_dirs = sorted(p for p in out_root.iterdir() if p not in (r1.pipeline_dir, r2.pipeline_dir))
+    assert len(failed_dirs) == 1
+    persisted = read_result(failed_dirs[0])
+    assert persisted["status"] == "failed"
+    assert "simulated remote GPU timeout" in persisted["error"]

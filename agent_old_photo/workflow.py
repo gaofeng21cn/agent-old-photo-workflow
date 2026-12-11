@@ -163,6 +163,8 @@ def imread_color_upright(path: Path) -> np.ndarray | None:
             orientation = image.getexif().get(274)
             if orientation not in (None, 0, 1):
                 upright = ImageOps.exif_transpose(image).convert("RGB")
+            else:
+                upright = image.convert("RGB")
         return np.array(upright, dtype=np.uint8)[:, :, ::-1].copy()
     except (ImportError, OSError, ValueError, SyntaxError):
         pass

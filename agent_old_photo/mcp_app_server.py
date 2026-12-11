@@ -138,17 +138,18 @@ WORKBENCH_HTML = """<!doctype html>
         for (const item of run.items) {
           for (const art of (item.artifacts || [])) {
             const fig = document.createElement("figure");
+            const stageLabel = art.title || art.stage || item.title || "阶段产物";
             if (art.preview_data_uri) {
               const img = document.createElement("img");
               img.src = art.preview_data_uri;
-              img.alt = item.title || item.stage || "修复阶段";
+              img.alt = stageLabel;
               fig.appendChild(img);
             }
             const cap = document.createElement("figcaption");
             const left = document.createElement("span");
-            left.textContent = item.title || item.stage || "阶段产物";
+            left.textContent = stageLabel;
             const right = document.createElement("small");
-            right.textContent = item.fresh === false ? "指纹变更" : "已核验";
+            right.textContent = art.freshness === "missing" ? "文件缺失" : (art.freshness && art.freshness !== "current") ? "指纹变更" : "已核验";
             cap.append(left, right);
             fig.appendChild(cap);
             cards.push(fig);
@@ -266,13 +267,21 @@ TOOLS: list[dict[str, Any]] = [
 
 def _inspect_run_payload(result_path_raw: str, include_thumbnails: bool = False) -> dict[str, Any]:
     doc = read_result(Path(result_path_raw))
-    reviewed = review_result(doc)
+    pipeline_root = Path(doc["pipeline_dir"]).resolve()
+    reviewed = review_result(doc, workspace_root=pipeline_root)
     if include_thumbnails:
         for item in reviewed.get("items", []):
             for art in item.get("artifacts", []):
+                if art.get("freshness") != "current":
+                    continue
                 fp = Path(art["artifact_ref"])
-                if fp.is_file() and fp.stat().st_size <= 1_500_000:
-                    b64 = base64.b64encode(fp.read_bytes()).decode("ascii")
+                if fp.is_symlink():
+                    continue
+                resolved_fp = fp.resolve()
+                if not resolved_fp.is_relative_to(pipeline_root):
+                    continue
+                if resolved_fp.is_file() and resolved_fp.stat().st_size <= 1_500_000:
+                    b64 = base64.b64encode(resolved_fp.read_bytes()).decode("ascii")
                     art["preview_data_uri"] = f"data:{art['media_type']};base64,{b64}"
     return reviewed
 

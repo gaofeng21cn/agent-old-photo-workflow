@@ -118,10 +118,19 @@ def run_fleet_restore(
         raise ValueError(f"Fleet restore expects an image file: {src}")
 
     out_base = output_root.expanduser().resolve(strict=False)
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    out_base.mkdir(parents=True, exist_ok=True)
     kind = "extract_restore_colorize" if colorize else "restore"
-    run_dir = out_base / f"{stamp}_{kind}_{profile.replace('-', '_')}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    base_slug = f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{kind}_{profile.replace('-', '_')}"
+    run_dir = out_base / base_slug
+    suffix_idx = 0
+    while True:
+        candidate = run_dir if suffix_idx == 0 else out_base / f"{base_slug}_{suffix_idx}"
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            run_dir = candidate
+            break
+        except FileExistsError:
+            suffix_idx += 1
 
     endpoint, endpoint_source = resolve_opl_image_endpoint(comfy_url)
     spec = FLEET_PROFILES[profile]
@@ -146,16 +155,47 @@ def run_fleet_restore(
 
     restored_path = run_dir / f"01_restored{src.suffix.lower() or '.png'}"
     colorized_path = run_dir / f"02_colorized{src.suffix.lower() or '.png'}"
+    parameters = {
+        "backend": "opl-image-lab-fleet",
+        "profile": profile,
+        "model_family": spec["model_family"],
+        "colorize": colorize,
+        "endpoint": endpoint,
+        "dry_run": dry_run,
+    }
 
-    if dry_run:
-        status = "planned"
-    else:
-        sender = transport_fn or _default_fleet_edit_transport
-        out_bytes = sender(endpoint=endpoint, image_bytes=src.read_bytes(), filename=src.name, prompt=prompt, profile=profile)
-        target_stage_path = colorized_path if colorize else restored_path
-        target_stage_path.write_bytes(out_bytes)
-        artifacts.append(artifact_record(target_stage_path, "colorized" if colorize else "restored"))
-        status = "success"
+    try:
+        if dry_run:
+            status = "planned"
+        else:
+            sender = transport_fn or _default_fleet_edit_transport
+            out_bytes = sender(endpoint=endpoint, image_bytes=src.read_bytes(), filename=src.name, prompt=prompt, profile=profile)
+            target_stage_path = colorized_path if colorize else restored_path
+            target_stage_path.write_bytes(out_bytes)
+            artifacts.append(artifact_record(target_stage_path, "colorized" if colorize else "restored"))
+            status = "success"
+    except Exception as exc:
+        failed_item = {
+            "id": src.stem,
+            "input_path": str(src),
+            "status": "failed",
+            "artifacts": artifacts,
+        }
+        failed_res = PipelineResult(
+            pipeline_dir=run_dir,
+            item_count=1,
+            manifest_path=None,
+            restore_dir=run_dir,
+            colorized_output=None,
+            status="failed",
+            input_count=1,
+            pipeline_kind=kind,
+            parameters=parameters,
+            items=(failed_item,),
+            error=str(exc),
+        )
+        write_result(failed_res)
+        raise
 
     item = {
         "id": src.stem,
@@ -172,14 +212,7 @@ def run_fleet_restore(
         status=status,
         input_count=1,
         pipeline_kind=kind,
-        parameters={
-            "backend": "opl-image-lab-fleet",
-            "profile": profile,
-            "model_family": spec["model_family"],
-            "colorize": colorize,
-            "endpoint": endpoint,
-            "dry_run": dry_run,
-        },
+        parameters=parameters,
         items=(item,),
         error=None,
     )
@@ -213,6 +246,15 @@ def _default_fleet_edit_transport(
             if isinstance(data, dict) and data.get("image_base64"):
                 return base64.b64decode(data["image_base64"])
             raise RuntimeError("Fleet endpoint did not return image_base64 payload.")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise RuntimeError(
+                f"Endpoint ({endpoint}) returned 404 for /opl/image-edit; "
+                "ensure OPL Image Lab Workbench bridge is enabled on this ComfyUI host."
+            ) from exc
+        raise RuntimeError(
+            f"OPL Image Lab / Fleet ComfyUI endpoint ({endpoint}) failed with HTTP {exc.code}: {exc.reason}"
+        ) from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(
             f"OPL Image Lab / Fleet ComfyUI endpoint ({endpoint}) is unreachable: {exc}. "
