@@ -32,30 +32,190 @@ WORKBENCH_HTML = """<!doctype html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OPL Photo Restore Workbench</title>
+  <title>OPL / Photo Restore Workbench</title>
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
-    .card { border: 1px solid rgba(128,128,128,0.28); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+    :root {
+      color-scheme: light dark;
+      --opl-bg-app: #fafafa; --opl-bg-surface: #ffffff; --opl-bg-subtle: #f5f5f7; --opl-bg-topbar: rgba(255,255,255,0.88);
+      --opl-ink-primary: #171717; --opl-ink-secondary: #404040; --opl-ink-muted: #6b7280;
+      --opl-border: #e5e5e5; --opl-border-strong: #d1d5db;
+      --opl-accent: #0369a1; --opl-accent-soft: #f0f9ff; --opl-accent-border: #bae6fd;
+      --opl-ok: #15803d; --opl-ok-soft: #f0fdf4;
+      --opl-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", sans-serif;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --opl-bg-app: #0c0d10; --opl-bg-surface: #161921; --opl-bg-subtle: #13151b; --opl-bg-topbar: rgba(12,13,16,0.86);
+      --opl-ink-primary: #f3f4f6; --opl-ink-secondary: #b4bac8; --opl-ink-muted: #8b93a6;
+      --opl-border: rgba(255,255,255,0.11); --opl-border-strong: rgba(255,255,255,0.18);
+      --opl-accent: #38bdf8; --opl-accent-soft: rgba(56,189,248,0.14); --opl-accent-border: rgba(56,189,248,0.34);
+      --opl-ok: #22c55e; --opl-ok-soft: rgba(34,197,94,0.14);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --opl-bg-app: #0c0d10; --opl-bg-surface: #161921; --opl-bg-subtle: #13151b; --opl-bg-topbar: rgba(12,13,16,0.86);
+        --opl-ink-primary: #f3f4f6; --opl-ink-secondary: #b4bac8; --opl-ink-muted: #8b93a6;
+        --opl-border: rgba(255,255,255,0.11); --opl-border-strong: rgba(255,255,255,0.18);
+        --opl-accent: #38bdf8; --opl-accent-soft: rgba(56,189,248,0.14); --opl-accent-border: rgba(56,189,248,0.34);
+        --opl-ok: #22c55e; --opl-ok-soft: rgba(34,197,94,0.14);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13.5px/1.5 var(--opl-font-sans); background: var(--opl-bg-app); color: var(--opl-ink-primary); }
+    .opl-wb-topbar { height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--opl-bg-topbar); backdrop-filter: blur(16px); border-bottom: 1px solid var(--opl-border); position: sticky; top: 0; z-index: 10; }
+    .opl-wb-brand { display: inline-flex; align-items: center; gap: 8px; }
+    .opl-wb-mark { width: 22px; height: 22px; }
+    .opl-wb-parent { font-weight: 700; font-size: 13px; }
+    .opl-wb-sep { color: var(--opl-ink-muted); }
+    .opl-wb-product { font-weight: 580; font-size: 13px; color: var(--opl-ink-secondary); }
+    .pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--opl-accent-border); background: var(--opl-accent-soft); color: var(--opl-accent); font-weight: 600; }
+    .container { padding: 16px; display: grid; gap: 14px; max-width: 980px; margin: 0 auto; }
+    .card { background: var(--opl-bg-surface); border: 1px solid var(--opl-border); border-radius: 12px; padding: 14px 16px; }
     .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(128,128,128,0.35); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
-    figure { margin: 0; border: 1px solid rgba(128,128,128,0.24); border-radius: 8px; padding: 8px; }
-    figure img { width: 100%; height: 160px; object-fit: contain; border-radius: 6px; background: rgba(128,128,128,0.08); }
-    figcaption { font-size: 12px; margin-top: 6px; opacity: 0.82; }
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    input { flex: 1; min-width: 220px; height: 32px; border-radius: 8px; border: 1px solid var(--opl-border); background: var(--opl-bg-subtle); color: var(--opl-ink-primary); padding: 0 10px; font: 12.5px var(--opl-font-sans); }
+    .btn { appearance: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--opl-border); background: var(--opl-bg-surface); color: var(--opl-ink-primary); font: 580 12px var(--opl-font-sans); cursor: pointer; }
+    .btn:hover { background: var(--opl-bg-subtle); border-color: var(--opl-border-strong); }
+    .btn-accent { background: var(--opl-accent); color: #fff; border-color: transparent; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+    figure { margin: 0; border: 1px solid var(--opl-border); border-radius: 10px; padding: 10px; background: #101216; color: #e5e7eb; }
+    figure img { width: 100%; height: 170px; object-fit: contain; border-radius: 6px; background: #08090c; display: block; }
+    figcaption { font-size: 12px; margin-top: 8px; display: flex; justify-content: space-between; gap: 6px; }
   </style>
 </head>
 <body data-opl-family="opl-apps">
-  <div class="card">
-    <div class="head">
-      <strong>OPL Photo Restore · 阶段对比审阅台</strong>
+  <header class="opl-wb-topbar">
+    <div class="opl-wb-brand">
+      <svg class="opl-wb-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="var(--opl-bg-surface,#ffffff)" stroke="var(--opl-border,#e5e5e5)"/><path d="M5.4 11.4A6.8 6.8 0 0 1 11.2 5.3" stroke="#3b5998" stroke-width="2.1" stroke-linecap="round"/><path d="M13.6 5.4A6.8 6.8 0 0 1 18.5 10.1" stroke="#10b981" stroke-width="2.1" stroke-linecap="round"/><path d="M18.3 14.3A6.8 6.8 0 0 1 5.7 14.2" stroke="var(--opl-accent,#0369a1)" stroke-width="2.1" stroke-linecap="round"/><circle cx="18.7" cy="12.1" r="1.7" fill="#f59e0b"/><rect x="8.3" y="7.8" width="7.4" height="8.6" rx="1.7" fill="var(--opl-bg-subtle,#f5f5f7)" stroke="var(--opl-border-strong,#d1d5db)" stroke-width="0.9"/><rect x="9.6" y="9.3" width="2.6" height="1.8" rx="0.5" fill="var(--opl-accent,#0369a1)"/><path d="M9.6 12.6h4.6M9.6 14.3h3.4" stroke="#10b981" stroke-width="1.1" stroke-linecap="round"/></svg>
+      <span class="opl-wb-parent">OPL</span><span class="opl-wb-sep">/</span><span class="opl-wb-product">Photo Restore</span>
       <span class="pill" id="backend-pill">Fleet 后端就绪检查</span>
     </div>
-    <p id="summary" style="font-size:13px;opacity:0.8;margin:8px 0 0;">
-      支持 Qwen-Image-Edit / FLUX.1-Kontext 身份保持修复（委托 OPL Image Lab 算力节点）及本地多阶段原图对照。
-    </p>
-    <div id="stages" class="grid"></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button type="button" class="btn" id="probe-btn">探测算力</button>
+      <button type="button" class="btn" id="theme-btn">深浅色</button>
+    </div>
+  </header>
+  <div class="container">
+    <section class="card">
+      <div class="head">
+        <strong>老照片多阶段身份保持修复审阅台</strong>
+        <span id="profiles-meta" style="font-size:12px;color:var(--opl-ink-muted)">Qwen-Image-Edit · FLUX.1-Kontext</span>
+      </div>
+      <p id="summary" style="font-size:13px;color:var(--opl-ink-secondary);margin:8px 0 0;">
+        支持 Qwen-Image-Edit / FLUX.1-Kontext 身份保持修复（委托 OPL Image Lab 算力节点）及本地多阶段暗房级原图对照。
+      </p>
+      <div class="toolbar">
+        <input id="result-path" type="text" placeholder="输入修复目录或 result.json 路径检视各阶段产物与 SHA-256 指纹…" />
+        <button type="button" class="btn btn-accent" id="inspect-btn">加载阶段对照</button>
+      </div>
+      <div id="stages" class="grid"></div>
+    </section>
   </div>
+  <script>
+    (function() {
+      const $ = (id) => document.getElementById(id);
+      const pending = new Map();
+      let nextId = 1;
+      function rpc(method, params) {
+        return new Promise((resolve, reject) => {
+          if (!window.parent || window.parent === window) return reject(new Error("独立预览模式"));
+          const id = nextId++;
+          const t = setTimeout(() => { pending.delete(id); reject(new Error("宿主响应超时")); }, 15000);
+          pending.set(id, { resolve, reject, t });
+          window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        });
+      }
+      function extract(res) {
+        if (!res) return null;
+        if (res.structuredContent) return res.structuredContent;
+        const txt = res.content && res.content[0] && res.content[0].text;
+        if (txt) { try { return JSON.parse(txt); } catch (_) {} }
+        return res;
+      }
+      function renderRun(run) {
+        if (!run || !Array.isArray(run.items)) return;
+        const cards = [];
+        for (const item of run.items) {
+          for (const art of (item.artifacts || [])) {
+            const fig = document.createElement("figure");
+            if (art.preview_data_uri) {
+              const img = document.createElement("img");
+              img.src = art.preview_data_uri;
+              img.alt = item.title || item.stage || "修复阶段";
+              fig.appendChild(img);
+            }
+            const cap = document.createElement("figcaption");
+            const left = document.createElement("span");
+            left.textContent = item.title || item.stage || "阶段产物";
+            const right = document.createElement("small");
+            right.textContent = item.fresh === false ? "指纹变更" : "已核验";
+            cap.append(left, right);
+            fig.appendChild(cap);
+            cards.push(fig);
+          }
+        }
+        $("stages").replaceChildren(...cards);
+        $("summary").textContent = cards.length ? ("已加载 " + cards.length + " 项修复阶段产物（暗房中性底色对照）。") : "未发现可预览阶段图像。";
+      }
+      function renderPayload(data) {
+        if (!data || typeof data !== "object") return;
+        if (data.fleet_backend) {
+          const b = data.fleet_backend;
+          $("backend-pill").textContent = b.ready ? ("Fleet ComfyUI 就绪 · " + (b.endpoint || "online")) : ("本地待机 · " + (b.reason || "按需唤醒"));
+        }
+        if (Array.isArray(data.profiles) && data.profiles.length) {
+          $("profiles-meta").textContent = "预设管线：" + data.profiles.join(" · ");
+        }
+        if (data.run) renderRun(data.run);
+        else if (Array.isArray(data.items)) renderRun(data);
+      }
+      window.addEventListener("message", (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.jsonrpc !== "2.0") return;
+        if (msg.id !== undefined && pending.has(msg.id)) {
+          const p = pending.get(msg.id); clearTimeout(p.t); pending.delete(msg.id);
+          if (msg.error) p.reject(new Error(msg.error.message || "RPC Error"));
+          else p.resolve(msg.result);
+          return;
+        }
+        if (msg.method === "ui/notifications/host-context-changed" && msg.params && msg.params.theme) {
+          document.documentElement.dataset.theme = msg.params.theme;
+        } else if (msg.method === "ui/notifications/tool-result") {
+          renderPayload(extract(msg.params));
+        }
+      });
+      $("theme-btn").onclick = () => {
+        document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      };
+      $("probe-btn").onclick = async () => {
+        try {
+          const res = await rpc("tools/call", { name: "open_photo_restore_workbench", arguments: {} });
+          renderPayload(extract(res));
+        } catch (e) { $("summary").textContent = e.message; }
+      };
+      $("inspect-btn").onclick = async () => {
+        const p = $("result-path").value.trim();
+        if (!p) return;
+        try {
+          const res = await rpc("tools/call", { name: "photo_restore_inspect_run", arguments: { result_path: p, include_thumbnails: true } });
+          renderPayload(extract(res));
+        } catch (e) { $("summary").textContent = "读取失败：" + e.message; }
+      };
+      if (window.parent && window.parent !== window) {
+        rpc("ui/initialize", {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "agent-old-photo", version: "0.3.0" },
+          appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+        }).then((initRes) => {
+          if (initRes && initRes.hostContext && initRes.hostContext.theme) {
+            document.documentElement.dataset.theme = initRes.hostContext.theme;
+          }
+          window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+          return rpc("tools/call", { name: "open_photo_restore_workbench", arguments: {} });
+        }).then((snap) => renderPayload(extract(snap))).catch(() => {});
+      }
+    })();
+  </script>
 </body>
 </html>
 """
