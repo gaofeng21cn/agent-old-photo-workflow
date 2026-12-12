@@ -168,17 +168,46 @@ def run_fleet_restore(
         if dry_run:
             status = "planned"
         else:
+            running_item = {
+                "id": src.stem,
+                "input_path": str(src),
+                "status": "running",
+                "artifacts": list(artifacts),
+            }
+            write_result(
+                PipelineResult(
+                    pipeline_dir=run_dir,
+                    item_count=0,
+                    manifest_path=None,
+                    restore_dir=run_dir,
+                    colorized_output=None,
+                    status="running",
+                    input_count=1,
+                    pipeline_kind=kind,
+                    parameters=parameters,
+                    items=(running_item,),
+                    error=None,
+                )
+            )
             sender = transport_fn or _default_fleet_edit_transport
             out_bytes = sender(endpoint=endpoint, image_bytes=src.read_bytes(), filename=src.name, prompt=prompt, profile=profile)
             target_stage_path = colorized_path if colorize else restored_path
-            target_stage_path.write_bytes(out_bytes)
+            tmp_stage_path = run_dir / f".{target_stage_path.name}.tmp.{os.getpid()}"
+            fd = os.open(str(tmp_stage_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+            try:
+                os.write(fd, out_bytes)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.replace(tmp_stage_path, target_stage_path)
             artifacts.append(artifact_record(target_stage_path, "colorized" if colorize else "restored"))
             status = "success"
-    except Exception as exc:
+    except BaseException as exc:
+        terminal_status = "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
         failed_item = {
             "id": src.stem,
             "input_path": str(src),
-            "status": "failed",
+            "status": terminal_status,
             "artifacts": artifacts,
         }
         failed_res = PipelineResult(
@@ -187,12 +216,12 @@ def run_fleet_restore(
             manifest_path=None,
             restore_dir=run_dir,
             colorized_output=None,
-            status="failed",
+            status=terminal_status,
             input_count=1,
             pipeline_kind=kind,
             parameters=parameters,
             items=(failed_item,),
-            error=str(exc),
+            error=str(exc) or type(exc).__name__,
         )
         write_result(failed_res)
         raise

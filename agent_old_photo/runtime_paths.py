@@ -80,21 +80,101 @@ def legacy_workspace_dir(
     return base / legacy_name
 
 
-def _merge_legacy_tree(source: Path, destination: Path) -> None:
+def _file_sha256(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_json_durably(target_path: Path, payload: dict[str, object]) -> None:
+    import json
+    import uuid
+
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.parent / f".{target_path.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
+    raw = (json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+    fd = os.open(str(tmp_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, raw)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp_path, target_path)
+    try:
+        dir_fd = os.open(str(target_path.parent), os.O_RDONLY)
+    except OSError:
+        dir_fd = -1
+    if dir_fd >= 0:
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
+
+
+def _merge_legacy_tree(source: Path, destination: Path) -> tuple[int, int, list[str]]:
     import shutil
 
     destination.mkdir(parents=True, exist_ok=True)
+    moved_entries = 0
+    moved_bytes = 0
+    conflicts: list[str] = []
+
     for child in list(source.iterdir()):
-        target = destination / child.name
-        if not target.exists() and not target.is_symlink():
-            shutil.move(str(child), str(target))
-        elif child.is_dir() and not child.is_symlink() and target.is_dir() and not target.is_symlink():
-            _merge_legacy_tree(child, target)
+        if child.name == ".DS_Store":
             try:
-                if not any(child.iterdir()):
-                    child.rmdir()
+                child.unlink()
             except OSError:
                 pass
+            continue
+        target = destination / child.name
+        if not target.exists() and not target.is_symlink():
+            if child.is_dir() and not child.is_symlink():
+                sub_entries = 1
+                sub_bytes = 0
+                for item in child.rglob("*"):
+                    sub_entries += 1
+                    if item.is_file() and not item.is_symlink():
+                        try:
+                            sub_bytes += item.stat().st_size
+                        except OSError:
+                            pass
+            else:
+                sub_entries = 1
+                sub_bytes = child.lstat().st_size if (child.is_file() and not child.is_symlink()) else 0
+            shutil.move(str(child), str(target))
+            moved_entries += sub_entries
+            moved_bytes += sub_bytes
+        elif child.is_dir() and not child.is_symlink() and target.is_dir() and not target.is_symlink():
+            sub_e, sub_b, sub_c = _merge_legacy_tree(child, target)
+            moved_entries += sub_e
+            moved_bytes += sub_b
+            conflicts.extend(sub_c)
+            try:
+                remaining = [p for p in child.iterdir() if p.name != ".DS_Store"]
+                if not remaining:
+                    for ds in list(child.glob(".DS_Store")):
+                        ds.unlink(missing_ok=True)
+                    child.rmdir()
+                    moved_entries += 1
+            except OSError:
+                pass
+        elif child.is_file() and not child.is_symlink() and target.is_file() and not target.is_symlink():
+            if _file_sha256(child) == _file_sha256(target):
+                size = child.stat().st_size
+                child.unlink()
+                moved_entries += 1
+                moved_bytes += size
+            else:
+                conflicts.append(str(child))
+        else:
+            conflicts.append(str(child))
+    return moved_entries, moved_bytes, conflicts
 
 
 def adopt_legacy_workspace_dir(
@@ -102,60 +182,114 @@ def adopt_legacy_workspace_dir(
     env: dict[str, str] | None = None,
     platform: str | None = None,
 ) -> dict[str, object] | None:
+    import contextlib
     import datetime
     import json
     import shutil
 
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None  # type: ignore[assignment]
+
     destination = default_workspace_dir(home=home, env=env, platform=platform)
     receipt_path = destination / "migration-receipt.json"
-    if receipt_path.is_file():
+    conflict_path = destination / "migration-conflict.json"
+    legacy = legacy_workspace_dir(home=home, env=env, platform=platform)
+
+    def _legacy_active() -> bool:
+        return legacy.exists() and not legacy.is_symlink() and legacy.is_dir()
+
+    if not _legacy_active() and receipt_path.is_file():
         try:
             return json.loads(receipt_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
 
-    legacy = legacy_workspace_dir(home=home, env=env, platform=platform)
-    if not legacy.exists() or legacy.is_symlink() or not legacy.is_dir():
+    if not _legacy_active():
         return None
     if legacy.resolve() == destination.resolve():
         return None
 
-    migrated_entries = 0
-    migrated_bytes = 0
-    for item in legacy.rglob("*"):
-        migrated_entries += 1
-        if item.is_file() and not item.is_symlink():
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = destination.parent / ".opl-photo-restore.migration.lock"
+
+    @contextlib.contextmanager
+    def _migration_lock():
+        with lock_path.open("a+", encoding="utf-8") as lock_file:
+            if fcntl is not None:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             try:
-                migrated_bytes += item.stat().st_size
+                yield
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+    with _migration_lock():
+        if not _legacy_active() and receipt_path.is_file():
+            try:
+                return json.loads(receipt_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        if not _legacy_active():
+            return None
+
+        conflicts: list[str] = []
+        if not destination.exists():
+            migrated_entries = 0
+            migrated_bytes = 0
+            for item in legacy.rglob("*"):
+                migrated_entries += 1
+                if item.is_file() and not item.is_symlink():
+                    try:
+                        migrated_bytes += item.stat().st_size
+                    except OSError:
+                        pass
+            shutil.move(str(legacy), str(destination))
+        else:
+            migrated_entries, migrated_bytes, conflicts = _merge_legacy_tree(legacy, destination)
+            try:
+                remaining = [p for p in legacy.iterdir() if p.name != ".DS_Store"]
+                if not remaining:
+                    for ds in list(legacy.glob(".DS_Store")):
+                        ds.unlink(missing_ok=True)
+                    legacy.rmdir()
             except OSError:
                 pass
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if not destination.exists():
-        shutil.move(str(legacy), str(destination))
-    else:
-        _merge_legacy_tree(legacy, destination)
-        try:
-            if not any(legacy.iterdir()):
-                legacy.rmdir()
-        except OSError:
-            pass
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+        if conflicts or _legacy_active():
+            _write_json_durably(
+                conflict_path,
+                {
+                    "schema_version": 1,
+                    "slug": "opl-photo-restore",
+                    "kind": "data",
+                    "status": "partial_conflict",
+                    "source_paths": [str(legacy)],
+                    "destination_path": str(destination),
+                    "migrated_entries": migrated_entries,
+                    "migrated_bytes": migrated_bytes,
+                    "conflict_paths": conflicts,
+                    "recorded_at": now_iso,
+                },
+            )
+            return None
 
-    receipt: dict[str, object] = {
-        "schema_version": 1,
-        "slug": "opl-photo-restore",
-        "kind": "data",
-        "source_paths": [str(legacy)],
-        "destination_path": str(destination),
-        "migrated_entries": migrated_entries,
-        "migrated_bytes": migrated_bytes,
-        "compatibility_symlink_created": False,
-        "adopted_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
-    }
-    tmp_receipt = destination / f".migration-receipt.json.tmp.{os.getpid()}"
-    tmp_receipt.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp_receipt.replace(receipt_path)
-    return receipt
+        conflict_path.unlink(missing_ok=True)
+        receipt: dict[str, object] = {
+            "schema_version": 1,
+            "slug": "opl-photo-restore",
+            "kind": "data",
+            "source_paths": [str(legacy)],
+            "destination_path": str(destination),
+            "migrated_entries": migrated_entries,
+            "migrated_bytes": migrated_bytes,
+            "compatibility_symlink_created": False,
+            "adopted_at": now_iso,
+        }
+        _write_json_durably(receipt_path, receipt)
+        return receipt
 
 
 def resolve_workspace_dir(repo_root: Path = REPO_ROOT, workspace_root: Path | None = None) -> Path:

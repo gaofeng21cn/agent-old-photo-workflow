@@ -55,10 +55,30 @@ def document_revision(value: dict) -> str:
 
 
 def write_result(result: PipelineResult) -> None:
+    import os
+    import uuid
+
     result_path = result.pipeline_dir / "result.json"
-    temporary = result.pipeline_dir / ".result.json.tmp"
-    temporary.write_text(json.dumps(result_document(result), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(result_path)
+    temporary = result.pipeline_dir / f".result.json.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}"
+    payload = (json.dumps(result_document(result), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    fd = os.open(str(temporary), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, payload)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(temporary, result_path)
+    try:
+        dir_fd = os.open(str(result.pipeline_dir), os.O_RDONLY)
+    except OSError:
+        dir_fd = -1
+    if dir_fd >= 0:
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+        finally:
+            os.close(dir_fd)
 
 
 def read_result(selected: Path, expected_revision: str | None = None) -> dict:

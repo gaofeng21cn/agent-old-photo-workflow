@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"{exc}\nReadback: {exc.result.pipeline_dir / 'result.json'}", file=sys.stderr)
         return 1
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         if args.json:
             print(json.dumps({"schema_version": RESULT_SCHEMA, "status": "failed", "run_id": None,
                               "error": {"code": type(exc).__name__, "message": str(exc)}}, ensure_ascii=False))

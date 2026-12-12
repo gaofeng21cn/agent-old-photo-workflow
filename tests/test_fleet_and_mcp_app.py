@@ -96,3 +96,36 @@ def test_imread_color_upright_and_failed_fleet_persistence(tmp_path: Path) -> No
     persisted = read_result(failed_dirs[0])
     assert persisted["status"] == "failed"
     assert "simulated remote GPU timeout" in persisted["error"]
+
+
+def test_fleet_restore_prewrites_running_checkpoint_and_cli_json_catches_runtime_error(
+    tmp_path: Path, capsys, monkeypatch
+) -> None:
+    from agent_old_photo import fleet_backend
+    from agent_old_photo.results import read_result
+
+    src_img = tmp_path / "photo.png"
+    src_img.write_bytes(b"\x89PNG\r\n\x1a\nsample")
+    out_root = tmp_path / "runs"
+    observed_running: list[str] = []
+
+    def observe_and_interrupt(**_kw):
+        run_dirs = list(out_root.iterdir())
+        assert len(run_dirs) == 1
+        live = read_result(run_dirs[0])
+        observed_running.append(live["status"])
+        raise KeyboardInterrupt("operator cancelled")
+
+    import pytest
+    with pytest.raises(KeyboardInterrupt):
+        run_fleet_restore(input_path=src_img, output_root=out_root, transport_fn=observe_and_interrupt)
+    assert observed_running == ["running"]
+    interrupted_doc = read_result(next(out_root.iterdir()))
+    assert interrupted_doc["status"] == "interrupted"
+
+    monkeypatch.setattr(fleet_backend, "_default_fleet_edit_transport", lambda **_kw: (_ for _ in ()).throw(RuntimeError("unreachable test endpoint")))
+    rc = main(["fleet-restore", str(src_img), str(tmp_path / "cli_runs"), "--json"])
+    assert rc == 1
+    err_json = json.loads(capsys.readouterr().out)
+    assert err_json["status"] == "failed"
+    assert err_json["error"]["code"] == "RuntimeError"
